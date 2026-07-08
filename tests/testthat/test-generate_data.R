@@ -79,6 +79,71 @@ test_that("error is thrown when inappropriate correlation matrix is supplied", {
 })
 
 
+test_that("num_non_target drops the correct unobservable dyads", {
+  n_ids <- 15
+  n_nt  <- 5
+  
+  for (i in 1:20) {
+    x <- suppressWarnings(
+      # generate_data(n_ids = n_ids, n_beh = 1, behav_types = "count",
+      #               indi_sd = 1.2, dyad_sd = 1.6, beh_intercepts = 1,
+      #               num_non_target = n_nt)
+        generate_data(n_beh = 4, n_ids = n_ids, dyad_sd = 2, indi_sd = 1, 
+                      beh_intercepts = runif(4, 0, 10),
+                      behav_types = c("count", "prop", "dur_gamma", "dur_beta"), 
+                      num_non_target = n_nt)
+      
+    )
+    standat <- x$standat
+    if (!x$input_data$empty) {
+      expect_equal(nrow(standat$removed_dyads), n_nt * (n_nt - 1) * 0.5)
+      # and the surviving dyad count matches
+      expect_equal(standat$n_dyads, n_ids * (n_ids - 1) * 0.5 - n_nt * (n_nt - 1) * 0.5)
+      
+      # every per-dyad element is subset consistently to n_dyads
+      expect_length(standat$id1, standat$n_dyads)
+      expect_length(standat$id2, standat$n_dyads)
+      expect_equal(nrow(standat$interactions), standat$n_dyads)
+      expect_equal(nrow(standat$obseff), standat$n_dyads)
+      
+      # dropped dyads leave no holes / zero effort behind
+      expect_false(any(is.na(standat$interactions)))
+      expect_false(any(standat$obseff == 0))
+      
+      # the flag itself is correct
+      expect_equal(sum(!x$input_data$indi_data$is_focal), n_nt)
+    }
+  }
+  
+
+})
+
+test_that("num_non_target = 0 leaves data unchanged", {
+  x <- suppressWarnings(
+    generate_data(n_ids = 12, n_beh = 1, behav_types = "count",
+                  indi_sd = 1, dyad_sd = 1, beh_intercepts = 1,
+                  num_non_target = 0)
+  )
+  expect_equal(x$standat$n_dyads, choose(12, 2))
+  expect_equal(nrow(x$standat$removed_dyads), 0)
+  expect_true(all(x$input_data$indi_data$is_focal))
+})
+
+test_that("error if too few focal individuals", {
+  n_ids <- 12
+  num_non_target <- 9
+  # leaves only 3
+  expect_error(generate_data(n_ids = n_ids, n_beh = 1, behav_types = "count",
+                             indi_sd = 1, dyad_sd = 1, beh_intercepts = 1,
+                             num_non_target = num_non_target)
+  )
+  
+  
+})
+  
+
+
+
 test_that("stan data from simulated data contains the correct list elements", {
   x <- suppressWarnings(generate_data(n_beh = 2, n_ids = 12, dyad_sd = 1, indi_sd = 1, beh_intercepts = runif(2, 0, 10),
                                       behav_types = c("count", "prop")))

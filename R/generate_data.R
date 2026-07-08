@@ -60,6 +60,14 @@
 #' @param force_z_predictors logical, force all (if there are any) covariates
 #'          (individual or dyad level features) to be z-standardized.
 #'          Default is TRUE.
+#' @param num_non_target numeric, the number of non-target individuals. If
+#'          set at >= 2: these dyads will get a observation effort of 0 because
+#'          they never could have been *observed* to interact associate. In
+#'          practice, we set the interactions of such dyads to NA. Therefore,
+#'          such dyads are omitted from the data passed to Stan, but are 
+#'          present in \code{$processed$interaction_matrices} and 
+#'          \code{$processed$obseff_matrices}. USE WITH
+#'          CARE: EXPERIMENTAL.
 #'
 #' @details
 #' Currently, four data types/distributions via \code{behav_types}
@@ -138,8 +146,9 @@
 #' round(ex$processed$interaction_matrices[[2]], 3)
 
 
-# n_ids = 5
+# n_ids = 7
 # n_beh = 2
+# num_non_target = 3
 # behav_types = c("count", "prop")
 # indi_sd = 1.2
 # dyad_sd = 0.8
@@ -152,7 +161,7 @@
 # count_obseff = 1
 # exact = TRUE
 # force_z_predictors=TRUE
-# indi_sd=dyad_sd=matrix(c(-1.2, -.7, -.7, -0.2), ncol = 2)
+# indi_sd=dyad_sd=matrix(c(1.2, .7, .7, 0.2), ncol = 2)
 
 
 generate_data <- function(n_ids = NULL,
@@ -172,11 +181,18 @@ generate_data <- function(n_ids = NULL,
                           count_obseff = 1, # observation effort for count data
                           exact = TRUE,
                           attach_ids = FALSE,
-                          force_z_predictors = TRUE) {
+                          force_z_predictors = TRUE,
+                          num_non_target = 0
+                          ) {
 
   if (isTRUE(n_ids < 4)) {
-    stop("we need at least four individuals", call. = FALSE)
+    stop("we need at least four (focal) individuals", call. = FALSE)
   }
+  if (isTRUE(n_ids - num_non_target < 4)) {
+    stop("we need at least four (focal) individuals (num_non_target set too large)", call. = FALSE)
+  }
+  
+  
 
   # those used to be function arguments, but were removed
   indi_intercept <- 0
@@ -218,7 +234,7 @@ generate_data <- function(n_ids = NULL,
   n_dyads <- n_ids * (n_ids - 1) / 2
   dyads <- which(upper.tri(diag(n_ids)), arr.ind = TRUE)
   # beh_intercepts <- as.list(beh_intercepts)
-
+  
   # some checks
   # dealing with correlated sociality scales
   mulength <- 1
@@ -309,6 +325,12 @@ generate_data <- function(n_ids = NULL,
                    indi_covariate_slope * indi_data$feature_cont
   indi_data$indi_soc_vals_ini <- indi_soc_vals_ini
   indi_data$indi_soc_vals <- indi_soc_vals
+  
+  indi_data$is_focal <- TRUE
+  if (num_non_target > 0) {
+    indi_data$is_focal[sample(seq_len(n_ids), num_non_target)] <- FALSE
+  }
+  
   # just checking:
   # summary(lm(indi_soc_vals ~ 0 + feature_cat + feature_cont, indi_data))
   # summary(lm(I(indi_soc_vals[, 1]) ~ 0 + feature_cat + feature_cont, indi_data))
@@ -342,6 +364,9 @@ generate_data <- function(n_ids = NULL,
                    dyad_covariate_slope * dyad_data$feature_cont
   dyad_data$dyad_soc_vals_ini <- dyad_soc_vals_ini
   dyad_data$dyad_soc_vals <- dyad_soc_vals
+  
+  # dyad is 'observable' if at least one id is focal
+  dyad_data$observable <- indi_data$is_focal[dyad_data$id1] | indi_data$is_focal[dyad_data$id2]
 
   # just checking:
   # summary(lm(dyad_soc_vals ~ 0 + feature_cat + feature_cont, dyad_data))
@@ -352,7 +377,9 @@ generate_data <- function(n_ids = NULL,
   #        count (out of 100 'trials')
   #  - dur_gamma (continuous duration)
   #  - dur_beta (continuous proportion)
-
+  #  - dur_gamma0 (mixture binary and continuous duration)
+  #  - binary (discrete bernoulli)
+  
   if (length(behav_types) == 1) {
     if (behav_types == "random") {
       btypes <- sample(c("count", "prop", "dur_gamma"), n_beh, replace = TRUE)
@@ -424,6 +451,7 @@ generate_data <- function(n_ids = NULL,
       sqrt(0.5) * (indi_soc_vals[dyads[, 1], colindex[i]] +
                      indi_soc_vals[dyads[, 2], colindex[i]]) +
       dyad_soc_vals[, colindex[i]]
+    
 
     if (btypes[i] == "dur_gamma0") {
       lp_bern <- lp + beh_intercepts[i] # first is for bern
@@ -506,26 +534,27 @@ generate_data <- function(n_ids = NULL,
   prior_matrix2 <- matrix(ncol = 2, nrow = n_beh, 0)
   for (i in 1:n_beh) {
     response <- interactions[, i]
-    prior_matrix[i, ] <- make_prior(response = response,
+    prior_matrix[i, ] <- make_prior(response = response[dyad_data$observable],
                                     type = behav_types[i],
-                                    obseff = obseff[, i])
+                                    obseff = obseff[dyad_data$observable, i])
     # currently only relevant for dur_gamma0
-    prior_matrix2[i, ] <- make_prior(response = response,
+    prior_matrix2[i, ] <- make_prior(response = response[dyad_data$observable],
                                      type = behav_types[i],
-                                     obseff = obseff[, i],
+                                     obseff = obseff[dyad_data$observable, i],
                                      second = TRUE)
   }
 
   # dsi
   aux <- interactions / obseff
-  aux <- apply(aux, 2, function(y) y / mean(y))
+  aux <- apply(aux, 2, function(y) y / mean(y[dyad_data$observable]))
   dsi <- rowMeans(aux)
-
+  dsi[!dyad_data$observable] <- NA
+  
   # sum of top 3
   sum_top3 <- numeric(n_ids)
   for (i in seq_len(n_ids)) {
     x <- dsi[apply(dyads, 1, function(x) any(x == i))]
-    sum_top3[i] <- sum(sort(x, decreasing = TRUE)[1:3])
+    sum_top3[i] <- sum(sort(x, decreasing = TRUE)[1:3], na.rm = TRUE)
   }
 
   # interaction and effort matrices
@@ -537,13 +566,17 @@ generate_data <- function(n_ids = NULL,
     for (k in seq_len(nrow(dyads))) {
       m[dyads[k, 1], dyads[k, 2]] <- interactions[k, i]
       o[dyads[k, 1], dyads[k, 2]] <- obseff[k, i]
+      if (!dyad_data$observable[k]) {
+        m[dyads[k, 1], dyads[k, 2]] <- NA
+        o[dyads[k, 1], dyads[k, 2]] <- 0
+      }
     }
     imats[[i]] <- m
     omats[[i]] <- o
   }
 
   # flag for when there is an empty interaction matrix generated
-  empty <- any(unlist(lapply(imats, sum)) == 0)
+  empty <- any(unlist(lapply(imats, sum, na.rm = TRUE)) == 0)
   if (empty) {
     if (interactive()) {
       warning("at least one of the matrices is empty",
@@ -578,21 +611,25 @@ generate_data <- function(n_ids = NULL,
   # removed_dyads <- index[is.na(interactions[, 1]), , drop = FALSE]
   removed_dyads <- which(upper.tri(matrix(1)), arr.ind = TRUE)
 
-
-  standat <- list(id1 = dyads[, 1],
-                  id2 = dyads[, 2],
+  observables <- dyad_data$observable
+  if (num_non_target >= 2) {
+    removed_dyads <- dyads[!observables, 1:2, drop = FALSE]
+  }
+  
+  standat <- list(id1 = dyads[observables, 1],
+                  id2 = dyads[observables, 2],
                   behav_types = bdata,
-                  interactions = apply(interactions, 2, as.integer),
-                  interactions_cont = apply(interactions, 2, as.numeric),
+                  interactions = apply(interactions[observables, , drop = FALSE], 2, as.integer),
+                  interactions_cont = apply(interactions[observables, , drop = FALSE], 2, as.numeric),
                   n_beh = as.integer(n_beh),
                   n_ids = as.integer(n_ids),
-                  n_dyads = as.integer(n_dyads),
-                  dyads_navi = as.matrix(dyads[, 1:2]),
-                  obseff = obseff,
+                  n_dyads = sum(observables),
+                  dyads_navi = as.matrix(dyads[observables, 1:2]),
+                  obseff = obseff[observables, , drop = FALSE],
                   prior_matrix = prior_matrix,
                   # second set of priors (for now only relevant for dur_gamma0)
                   prior_matrix2 = prior_matrix2,
-                  obseff_int = apply(obseff, 2, as.integer),
+                  obseff_int = apply(obseff[observables, , drop = FALSE], 2, as.integer),
                   gamma_shape_pos = gamma_shape_pos_mod,
                   gamma_shape_n = sum(gamma_shape_pos > 0),
                   beta_shape_pos = beta_shape_pos_mod,
@@ -681,3 +718,4 @@ generate_data <- function(n_ids = NULL,
                         obseff_matrices = omats))
 
 }
+
