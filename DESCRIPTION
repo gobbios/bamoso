@@ -15,6 +15,7 @@ RoxygenNote: 7.3.2
 Depends:
   cmdstanr,
   R (>= 4.1)
+Remotes: stan-dev/cmdstanr
 Imports:
   Rdpack,
   posterior,

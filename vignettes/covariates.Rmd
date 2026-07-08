@@ -163,7 +163,10 @@ bs <- c(res$mod_res$draws("indi_cat_eff"))
 Now let's plot the posteriors:
 
 ```{r, echo=FALSE}
-cap <- "Association between relatedness and propensities to interact with specific partners (dyadic affinity) and association between sex and propensity to interact with anyone (gregariousness). Negative values for the sex parameters indicate the females have lower values than males."
+cap <- "
+Association between relatedness and propensities to interact with specific partners (dyadic affinity) and association between sex and propensity to interact with anyone (gregariousness). 
+Negative values for the sex parameters indicate the females have lower values than males.
+"
 ```
 
 ```{r sharkeffects, echo=3:55, fig.width=8, fig.height=2.4, out.width="80%", fig.align='center', fig.cap=cap}
@@ -176,8 +179,12 @@ hist(bs, main = "sex effect", xlab = "estimate", ylim = c(0, 1000))
 abline(v = 0, col = "red")
 ```
 
-It appears that most posterior mass for the relatedness falls in the positive range (posterior median: $`r sprintf("%.2f", median(br))`$, proportion of samples larger than 0: $`r sprintf("%.2f", mean(br > 0))`$, figure \ref{fig:sharkeffects}). 
-It also appears that the sex effect is pretty reliably negative, i.e. females have lower gregariousness values than males (posterior median: $`r sprintf("%.2f", median(bs))`$, proportion of samples smaller than 0: $`r sprintf("%.2f", mean(bs < 0))`$).
+It appears that a large part of the posterior mass for the relatedness estimate falls in the positive range (posterior median: $`r sprintf("%.2f", median(br))`$, proportion of samples larger than 0: $`r sprintf("%.2f", mean(br > 0))`$, figure \ref{fig:sharkeffects}).
+As such, our results are compatible with a small positive effect of relatedness on association propensities (see table 2 in @mourier2021).
+This description of the results obtained by us is thus considering the uncertainty in our estimates and we contend that a categorical statement like "kinship was not a predictor of association" (@mourier2021, p. 211) is not supported by our results.
+It also appears that the sex effect is pretty reliably negative, i.e., females have lower gregariousness values than males (posterior median: $`r sprintf("%.2f", median(bs))`$, proportion of samples smaller than 0: $`r sprintf("%.2f", mean(bs < 0))`$).
+In contrast to our results on relatedness, our results on sex differences map more directly on to what @mourier2021 (p. 217) reported: "Males were generally more gregarious than females, as they significantly interacted with more individuals".
+In sum, this example served as an application of our approach and hopefully illustrated its usefulness.
 
 
 

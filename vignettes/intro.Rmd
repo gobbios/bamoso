@@ -715,7 +715,7 @@ In other words, if we were to fit the simple model from above (see figure \ref{f
 Currently, this multi-group model only supports interaction data in the form of frequencies (`"count"`), but will eventually be extended to the remaining error families.
 
 We start by creating a list of the input interaction data and a list of the corresponding observation effort.
-For speed reasons we limit each group to 6 females for illustration.
+For speed reasons we limit each group to 6 females for illustration, which is also the reason the results differ from those appearing in the manuscript.
 
 ```{r}
 data(grooming)

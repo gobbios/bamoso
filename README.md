@@ -1,9 +1,11 @@
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
+[![DOI](https://zenodo.org/badge/666839212.svg)](https://doi.org/10.5281/zenodo.17969742)
+
 # `bamoso`: Bayesian modelling of animal social interactions
 
-<img src="man/figures/README-eq.png" width="100%" />
+<img src="man/figures/README-eq.png" alt="" width="100%" />
 
 supported data types for observed interactions:
 
@@ -123,7 +125,8 @@ summary(res)
 #>   pairwise affinity SD (median [89% CI]):         1.84 [1.56 - 2.18]
 #> --------------------
 #> 1 behavior(s) included:
-#> (1): 'groom' (type: 'count') 
+#> (1): 'groom' (type: 'count') (median [89% CI]: -3.89 [-4.56 - -3.26])
+#>  
 #> --------------------
 #> no obvious sampling issues detected
 ```
@@ -187,4 +190,4 @@ on the right only reflect a subset of 10 dyads.
 This work was supported by Deutsche Forschungsgemeinschaft, Grant/Award
 Number: 254142454 / GRK 2070.
 
-<img src="man/figures/RTG-LogoCYMK300.png" width="50%" style="display: block; margin: auto;" />
+<img src="man/figures/RTG-LogoCYMK300.png" alt="" width="50%" style="display: block; margin: auto;" />

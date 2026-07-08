@@ -21,6 +21,12 @@ knitr::opts_chunk$set(
 )
 ```
 
+
+
+[![DOI](https://zenodo.org/badge/666839212.svg)](https://doi.org/10.5281/zenodo.17969742)
+
+
+
 # `bamoso`: Bayesian modelling of animal social interactions
 
 
